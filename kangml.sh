@@ -7,6 +7,18 @@ export PATH
 #######
 REPO="${REPO:-https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/main}"
 AUTH_CODE="${AUTH_CODE:-Senkin}"
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)"
+export LOCAL_REPO_DIR="${SELF_DIR}"
+
+# 文件获取：优先使用脚本同目录下的本地文件（Release 离线包），不存在时再从仓库下载
+fetch() {
+    _rel="$1"; _dst="$2"
+    if [ -f "${SELF_DIR}/${_rel}" ]; then
+        cp -f "${SELF_DIR}/${_rel}" "${_dst}"
+    else
+        wget -q --no-check-certificate -T 120 -t 2 -O "${_dst}" "${REPO}/${_rel}"
+    fi
+}
 
 Main()
 {
@@ -15,7 +27,7 @@ Loading
 
 Loading()
 {
-rm -rf $0 >/dev/null 2>&1
+[ -f "${SELF_DIR}/kangml_web.zip" ] || rm -rf $0 >/dev/null 2>&1
 clear
 Check_Sys
 Bootstrap_Repo
@@ -150,7 +162,7 @@ echo "【错误】未检测到已安装的流控系统，请先完整安装后�
 return 1
 fi
 cd /var/www/html
-wget -q --no-check-certificate -T 30 -t 2 -O kangml-update.zip "${REPO}/kangml-update.zip"
+fetch "kangml-update.zip" "kangml-update.zip"
 if [ ! -s kangml-update.zip ];then
 echo "【更新失败】更新包下载失败，请检查网络或仓库地址：${REPO}/kangml-update.zip"
 rm -f kangml-update.zip
@@ -165,7 +177,7 @@ echo "Senkin 二开版提示您：已经更新完毕！"
 Install_Fuzai()
 {
 echo "正在下载集群负载（孵崽）脚本..."
-wget -q --no-check-certificate -T 30 -t 2 -O /root/kangfz "${REPO}/kangfz"
+fetch "kangfz" "/root/kangfz"
 if [ ! -s /root/kangfz ];then
 echo "【错误】kangfz 下载失败，请检查网络或仓库地址：${REPO}/kangfz"
 return 1
@@ -177,7 +189,7 @@ bash /root/kangfz
 Install_App_Only()
 {
 echo "正在下载 APP 制作脚本..."
-wget -q --no-check-certificate -T 30 -t 2 -O /root/kangapp "${REPO}/kangapp"
+fetch "kangapp" "/root/kangapp"
 if [ ! -s /root/kangapp ];then
 echo "【错误】kangapp 下载失败，请检查网络或仓库地址：${REPO}/kangapp"
 return 1
@@ -461,9 +473,9 @@ if ! rpm -q php74-php-fpm > /dev/null 2>&1; then
 echo "【错误】PHP7.4 安装失败，请查看 /tmp/php74_install.log"
 return 1
 fi
-wget -q --no-check-certificate -T 60 -O /tmp/liblz4.rpm "${REPO}/liblz4-1.8.1.2-alt1.x86_64.rpm"
+fetch "liblz4-1.8.1.2-alt1.x86_64.rpm" "/tmp/liblz4.rpm"
 [ -s /tmp/liblz4.rpm ] && rpm -Uvh /tmp/liblz4.rpm --force --nodeps > /dev/null 2>&1
-wget -q --no-check-certificate -T 60 -O /tmp/openvpn.rpm "${REPO}/openvpn-2.4.3-1.el7.x86_64.rpm"
+fetch "openvpn-2.4.3-1.el7.x86_64.rpm" "/tmp/openvpn.rpm"
 [ -s /tmp/openvpn.rpm ] && rpm -Uvh /tmp/openvpn.rpm --force --nodeps > /dev/null 2>&1
 rm -f /tmp/liblz4.rpm /tmp/openvpn.rpm
 systemctl start mariadb.service > /dev/null 2>&1
@@ -483,12 +495,12 @@ yum makecache > /dev/null 2>&1
 yum install -y nginx > /dev/null 2>&1
 mkdir -p /var/www/html
 rm -f /etc/nginx/conf.d/default.conf > /dev/null 2>&1
-wget -q --no-check-certificate -T 30 -O /etc/nginx/conf.d/default.conf "${REPO}/default.conf"
+fetch "default.conf" "/etc/nginx/conf.d/default.conf"
 if [ ! -s /etc/nginx/conf.d/default.conf ];then echo "【错误】default.conf 下载失败"; return 1; fi
 sed -i 's/listen 80/listen 1234/g' /etc/nginx/conf.d/default.conf > /dev/null 2>&1
 systemctl start nginx > /dev/null 2>&1
 mkdir -p /opt/remi/php74/root/usr/lib64/php/modules
-wget -q --no-check-certificate -T 60 -O /opt/remi/php74/root/usr/lib64/php/modules/ixed.7.4.lin "${REPO}/ixed.7.4.lin"
+fetch "ixed.7.4.lin" "/opt/remi/php74/root/usr/lib64/php/modules/ixed.7.4.lin"
 grep -q 'ixed.7.4.lin' /etc/opt/remi/php74/php.ini 2>/dev/null || echo 'extension=ixed.7.4.lin' >> /etc/opt/remi/php74/php.ini
 chmod 777 /var/opt/remi/php74/lib/php/session > /dev/null 2>&1
 ln -sf /bin/php74 /bin/php > /dev/null 2>&1
@@ -496,7 +508,7 @@ ln -sf /bin/php74 /bin/php > /dev/null 2>&1
 sed -i 's/^zend_extension=opcache/;zend_extension=opcache/' /etc/opt/remi/php74/php.d/10-opcache.ini > /dev/null 2>&1
 systemctl start php74-php-fpm > /dev/null 2>&1
 rm -f /etc/dnsmasq.conf > /dev/null 2>&1
-wget -q --no-check-certificate -T 30 -O /etc/dnsmasq.conf "${REPO}/dnsmasq.conf"
+fetch "dnsmasq.conf" "/etc/dnsmasq.conf"
 if [ ! -s /etc/dnsmasq.conf ];then echo "【错误】dnsmasq.conf 下载失败"; return 1; fi
 chmod 0777 /etc/dnsmasq.conf > /dev/null 2>&1
 [ -f /etc/kangml_host ] || echo '#kangml自定义屏蔽host文件 ' > /etc/kangml_host
@@ -514,7 +526,7 @@ echo "【4/7】安装OPENVPN主程序（预计30秒）"
 mkdir -p /etc/openvpn
 cd /etc/openvpn > /dev/null 2>&1
 rm -rf /etc/openvpn/client /etc/openvpn/server > /dev/null 2>&1
-wget -q --no-check-certificate -T 60 -O /etc/openvpn/openvpn.zip "${REPO}/openvpn.zip"
+fetch "openvpn.zip" "/etc/openvpn/openvpn.zip"
 if [ ! -s /etc/openvpn/openvpn.zip ];then echo "【错误】openvpn.zip 下载失败"; return 1; fi
 unzip -o openvpn.zip > /dev/null 2>&1
 rm -rf openvpn.zip > /dev/null 2>&1
@@ -528,7 +540,7 @@ Install_RuoZhiKang()
 {
 echo "【5/7】安装康师傅流控（预计30秒）"
 cd /root
-wget -q --no-check-certificate -T 60 -O /root/shvpn "${REPO}/shvpn"
+fetch "shvpn" "/root/shvpn"
 if [ ! -s /root/shvpn ];then echo "【错误】shvpn 下载失败"; return 1; fi
 chmod 777 /root/shvpn > /dev/null 2>&1
 bash /root/shvpn 1 > /dev/null 2>&1
@@ -543,7 +555,7 @@ rm -f /tmp/crontab_tmp
 systemctl restart crond.service > /dev/null 2>&1
 mkdir -p /etc/rate.d/
 chmod -R 0777 /etc/rate.d/ > /dev/null 2>&1
-wget -q --no-check-certificate -T 60 -O /root/res.zip "${REPO}/res.zip"
+fetch "res.zip" "/root/res.zip"
 if [ ! -s /root/res.zip ];then echo "【错误】res.zip 下载失败"; return 1; fi
 cd /root
 unzip -o res.zip > /dev/null 2>&1
@@ -557,14 +569,14 @@ sed -i 's/^Type=forking/Type=oneshot/' /lib/systemd/system/kangml.service > /dev
 grep -q 'RemainAfterExit' /lib/systemd/system/kangml.service || sed -i '/^\[Service\]/a RemainAfterExit=yes' /lib/systemd/system/kangml.service > /dev/null 2>&1
 systemctl daemon-reload > /dev/null 2>&1
 cd /bin
-wget -q --no-check-certificate -T 60 -O /bin/bin.zip "${REPO}/bin.zip"
+fetch "bin.zip" "/bin/bin.zip"
 if [ ! -s /bin/bin.zip ];then echo "【错误】bin.zip 下载失败"; return 1; fi
 unzip -o bin.zip > /dev/null 2>&1
 rm -f /bin/bin.zip
 chmod -R 0777 /bin > /dev/null 2>&1
 rm -rf /var/www/html
 cd /var/www
-wget -q --no-check-certificate -T 120 -O /var/www/kangml_web.zip "${REPO}/kangml_web.zip"
+fetch "kangml_web.zip" "/var/www/kangml_web.zip"
 if [ ! -s /var/www/kangml_web.zip ];then echo "【错误】kangml_web.zip 下载失败"; return 1; fi
 unzip -o kangml_web.zip > /dev/null 2>&1
 rm -f kangml_web.zip
@@ -588,9 +600,9 @@ echo "【6/7】制作APP（预计1-2分钟）"
 rm -rf /APP > /dev/null 2>&1
 mkdir -p /APP > /dev/null 2>&1
 cd /APP
-wget -q --no-check-certificate -T 120 -O /APP/kangml.apk "${REPO}/kangml.apk"
-wget -q --no-check-certificate -T 120 -O /APP/apktool.jar "${REPO}/apktool.jar"
-wget -q --no-check-certificate -T 60 -O /APP/signer.zip "${REPO}/signer.zip"
+fetch "kangml.apk" "/APP/kangml.apk"
+fetch "apktool.jar" "/APP/apktool.jar"
+fetch "signer.zip" "/APP/signer.zip"
 if [ ! -s /APP/kangml.apk ] || [ ! -s /APP/apktool.jar ] || [ ! -s /APP/signer.zip ];then
 echo "【错误】APP 制作所需文件下载失败，已跳过APP制作"
 return 1

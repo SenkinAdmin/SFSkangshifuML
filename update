@@ -2,13 +2,24 @@
 # Senkin 康师傅流控在线更新脚本（独立版）
 # 二开 / 维护：Senkin（https://github.com/SenkinAdmin/SFSkangshifuML）
 REPO="${REPO:-https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/main}"
+SELF_DIR="${LOCAL_REPO_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}"
+
+# 文件获取：优先使用本地文件（Release 离线包），不存在时再从仓库下载
+fetch() {
+    _rel="$1"; _dst="$2"
+    if [ -f "${SELF_DIR}/${_rel}" ]; then
+        cp -f "${SELF_DIR}/${_rel}" "${_dst}"
+    else
+        wget -q --no-check-certificate -T 120 -t 2 -O "${_dst}" "${REPO}/${_rel}"
+    fi
+}
 clear
 if [ ! -d "/var/www/html" ];then
 echo "未检测到已安装的流控系统，请先完整安装！"
 exit 1
 fi
 cd /var/www/html/
-wget -q --no-check-certificate -T 30 -t 2 -O kangml-update.zip "${REPO}/kangml-update.zip"
+fetch "kangml-update.zip" "kangml-update.zip"
 if [ ! -s kangml-update.zip ];then
 echo "【更新失败】更新包下载失败，请检查网络或仓库地址。"
 rm -f kangml-update.zip

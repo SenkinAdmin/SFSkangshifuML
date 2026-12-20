@@ -5,6 +5,17 @@ PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:~/bin
 export PATH
 #######
 REPO="${REPO:-https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/main}"
+SELF_DIR="${LOCAL_REPO_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}"
+
+# 文件获取：优先使用本地文件（Release 离线包），不存在时再从仓库下载
+fetch() {
+    _rel="$1"; _dst="$2"
+    if [ -f "${SELF_DIR}/${_rel}" ]; then
+        cp -f "${SELF_DIR}/${_rel}" "${_dst}"
+    else
+        wget -q --no-check-certificate -T 120 -t 2 -O "${_dst}" "${REPO}/${_rel}"
+    fi
+}
 Rzk_Check()
 {
 if [ ! -d "/var/www/html/" ];then
@@ -47,9 +58,9 @@ clear
 rm -rf /APP
 mkdir -p /APP >/dev/null 2>&1
 cd /APP
-wget -q --no-check-certificate -T 120 -O /APP/kangml.apk "${REPO}/kangml.apk"
-wget -q --no-check-certificate -T 120 -O /APP/apktool.jar "${REPO}/apktool.jar"
-wget -q --no-check-certificate -T 60 -O /APP/signer.zip "${REPO}/signer.zip"
+fetch "kangml.apk" "/APP/kangml.apk"
+fetch "apktool.jar" "/APP/apktool.jar"
+fetch "signer.zip" "/APP/signer.zip"
 if [ ! -s /APP/kangml.apk ] || [ ! -s /APP/apktool.jar ] || [ ! -s /APP/signer.zip ];then
 echo "【错误】APP 制作所需文件下载失败，请检查网络或仓库地址：${REPO}"
 exit 1
