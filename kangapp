@@ -1,12 +1,15 @@
-#弱智康APP生成脚本
+# Senkin 康师傅 APP 制作脚本（二开重构版）
+# 原作者：凌一（https://github.com/lingyia/kangml4.0）
+# 二开 / 维护：Senkin（https://github.com/SenkinAdmin/SFSkangshifuML）
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:~/bin
 export PATH
 #######
+REPO="${REPO:-https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/main}"
 Rzk_Check()
 {
-	if [ ! -d "/var/www/html/" ]; then
-	echo "你不搭建弱智康你生成个毛APP？"
-	exit
+if [ ! -d "/var/www/html/" ];then
+echo "你还没有搭建 Senkin 康师傅流控，请先完成搭建后再生成 APP！"
+exit 1
 fi
 Rzk_APP
 }
@@ -14,26 +17,26 @@ Rzk_APP
 Rzk_APP()
 {
 echo
-read -p "请设置APP名称(默认：弱智康加速器): " rzkapknames
+read -p "请设置APP名称(默认：Senkin加速器): " rzkapknames
 if [ -z "$rzkapknames" ];then
-rzkapknames=弱智康加速器
+rzkapknames=Senkin加速器
 fi
 echo -e "已设置APP名称为:\033[32m "$rzkapknames"\033[0m"
-	
+
 echo
 read -p "请设置APP解析地址(可输入域名或IP，不带http:// 回车默认本机IP): " rzkapkip
 if [ -z "$rzkapkip" ];then
-rzkapkipname=$IP
+rzkapkip=$IP
 fi
 echo -e "已设置APP解析地址为:\033[32m "$rzkapkip"\033[0m"
-	
+
 echo
 read -p "请设置代理KEY，在后台看，如果不是代理就回车或者填0: " rzkkey
 if [ -z "$rzkkey" ];then
 rzkkey=0
 fi
 echo -e "已设置代理KEY为:\033[32m "$rzkkey"\033[0m"
-	
+
 sleep 1
 Rzk_APPSC
 }
@@ -42,26 +45,34 @@ Rzk_APPSC()
 {
 clear
 rm -rf /APP
-mkdir /APP >/dev/null 2>&1
+mkdir -p /APP >/dev/null 2>&1
 cd /APP
-wget -q http://kangmloss.oss-cn-shenzhen.aliyuncs.com/centos/kangml.apk && wget -q http://kangmloss.oss-cn-shenzhen.aliyuncs.com/centos/apktool.jar && java -jar apktool.jar d kangml.apk >/dev/null 2>&1 && rm -rf kangml.apk
-sed -i 's/Kangml/'$rzkapknames'/g' /APP/kangml/res/values/strings.xml
-sed -i 's/118.195.174.185:1234/'$rzkapkip'':1234'/g' /APP/kangml/res/values/strings.xml
-sed -i 's/dailiid/'$rzkkey'/g' /APP/kangml/res/values/strings.xml
+wget -q --no-check-certificate -T 120 -O /APP/kangml.apk "${REPO}/kangml.apk"
+wget -q --no-check-certificate -T 120 -O /APP/apktool.jar "${REPO}/apktool.jar"
+wget -q --no-check-certificate -T 60 -O /APP/signer.zip "${REPO}/signer.zip"
+if [ ! -s /APP/kangml.apk ] || [ ! -s /APP/apktool.jar ] || [ ! -s /APP/signer.zip ];then
+echo "【错误】APP 制作所需文件下载失败，请检查网络或仓库地址：${REPO}"
+exit 1
+fi
+java -jar apktool.jar d kangml.apk >/dev/null 2>&1 && rm -rf kangml.apk
+if [ ! -d /APP/kangml ];then
+echo "【错误】APK 反编译失败，请检查 java 环境！"
+exit 1
+fi
+sed -i 's/Kangml/'"$rzkapknames"'/g' /APP/kangml/res/values/strings.xml
+sed -i 's/118\.195\.174\.185:1234/'"$rzkapkip"':1234/g' /APP/kangml/res/values/strings.xml
+sed -i 's/dailiid/'"$rzkkey"'/g' /APP/kangml/res/values/strings.xml
 java -jar apktool.jar b kangml >/dev/null 2>&1
-wget -q http://kangmloss.oss-cn-shenzhen.aliyuncs.com/centos/signer.zip
 unzip -o signer.zip >/dev/null 2>&1
 mv /APP/kangml/dist/kangml.apk /APP/kangml.apk
 java -jar signapk.jar testkey.x509.pem testkey.pk8 /APP/kangml.apk /APP/kangml_sign.apk >/dev/null 2>&1
-cp -rf /APP/kangml_sign.apk /var/www/html/ruozhikang.apk
+cp -f /APP/kangml_sign.apk /var/www/html/kangmlapp.apk
 rm -rf /APP
 clear
 echo "
-生成完毕，APP在/var/www/html目录下
-删不删你自己看着办
-删除命令：rm -rf /var/www/html/ruozhikang.apk
-如果嫌删的慢就执行：rm -rf /*
-APP下崽链接："$IP"/ruozhikang.apk
+生成完毕，APP 在 /var/www/html 目录下
+删除命令：rm -rf /var/www/html/kangmlapp.apk
+APP下载链接：http://"$IP":1234/kangmlapp.apk
 "
 }
 
@@ -69,7 +80,9 @@ Rzk_Loading()
 {
 clear
 sleep 2
-IP=`curl -s ip.3322.net`;
+IP=$(curl -s --max-time 8 ip.3322.net | tr -d '\r\n ')
+[ -z "$IP" ] && IP=$(curl -s --max-time 8 https://api.ipify.org | tr -d '\r\n ')
+[ -z "$IP" ] && IP=$(curl -s --max-time 8 https://ifconfig.me | tr -d '\r\n ')
 echo -e "系统检测到的IP为：\033[37m"$IP"\033[0m"
 echo
 echo -e "如不正确请立即停止安装选择手动输入IP搭建，否则回车继续。"
@@ -77,9 +90,9 @@ read
 }
 Main() {
 rm -rf $0 >/dev/null 2>&1
-clear 
+clear
 Rzk_Loading
 Rzk_Check
 }
 Main
-exit;0
+exit 0

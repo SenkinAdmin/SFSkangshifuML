@@ -1,4 +1,6 @@
-#弱智康孵崽脚本
+# Senkin 康师傅集群孵崽脚本（二开重构版）
+# 原作者：凌一（https://github.com/lingyia/kangml4.0）
+# 二开 / 维护：Senkin（https://github.com/SenkinAdmin/SFSkangshifuML）
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:~/bin
 export PATH
 #######
@@ -6,13 +8,13 @@ Rzk_Check()
 {
 if [ ! -f /etc/openvpn/auth_config.conf ]; then
 	echo
-	echo "\033[1;31m\033[05m 你不搭建弱智康你孵崽个毛啊,请搭建后执行孵崽脚本！ \033[0m"
-	exit
+	echo "\033[1;31m\033[05m 你还没有搭建 Senkin 康师傅流控，请先完成搭建后再运行孵崽脚本！ \033[0m"
+	exit 1
 fi
 if [ ! -f /var/www/html/config.php ]; then
 	echo
-	echo "\033[1;31m\033[05m 你不搭建弱智康你孵崽个毛啊,请搭建后执行孵崽脚本！ \033[0m"
-	exit
+	echo "\033[1;31m\033[05m 你还没有搭建 Senkin 康师傅流控，请先完成搭建后再运行孵崽脚本！ \033[0m"
+	exit 1
 fi
 }
 Rzk_Fuji()
@@ -90,7 +92,7 @@ systemctl disable mariadb.service >/dev/null 2>&1
 	echo "" >/dev/null 2>&1
 	else
 	echo "警告！MariaDB停止失败！请手动停止MariaDB查看失败原因！脚本停止！"
-	exit
+	exit 1
 	fi
 	
 	sleep 5
@@ -136,7 +138,7 @@ Rzk_Zhuji()
 	echo "" >/dev/null 2>&1
 	else
 	echo "警告！IPtables重启失败！请手动重启IPtables查看失败原因！脚本停止！"
-	exit
+	exit 1
 	fi
 	mysql -hlocalhost -P${rzksqlport} -u${rzksqluser} -p${rzksqlpass} <<EOF
 grant all privileges on *.* to '${rzksqluser}'@'%' identified by '${rzksqlpass}' with grant option;
@@ -147,12 +149,12 @@ EOF
 	echo "" >/dev/null 2>&1
 	else
 	echo "警告！MariaDB重启失败！请手动重启MariaDB查看失败原因！脚本停止！"
-	exit
+	exit 1
 	fi
 	
 	sleep 5
 	echo
-	echo "已成功为您的系统进行孵崽！您可以在任何搭载弱智康系统鸡器上对接至本服务器！"
+	echo "已成功为您的系统进行孵崽！您可以在任何搭载 Senkin 康师傅流控系统的机器上对接至本服务器！"
 	
 }
 Rzk_Mean()
@@ -161,7 +163,7 @@ Rzk_Mean()
 	sleep 2
 	echo
 	echo -e "************************************************"
-	echo -e "           欢迎使用弱智康快速孵崽助手          "
+	echo -e "           欢迎使用 Senkin 康师傅快速孵崽助手          "
 	echo -e "************************************************"
 	echo -e "请选择："
 	echo
@@ -179,26 +181,28 @@ Rzk_Mean()
 
 	if [[ $k == 1 ]];then
 	Rzk_Zhuji
-	exit;0
+	exit 0
 	fi
 	
 	if [[ $k == 2 ]];then
 	Rzk_Fuji
-	exit;0
+	exit 0
 	fi
 
 	if [[ $k == 3 ]];then
-	exit;0
+	exit 0
 	fi	
 	
 	echo -e "\033[31m 输入错误！请重新运行脚本！\033[0m "
-	exit;0
+	exit 0
 }
 Rzk_Logo()
 {
 clear
 sleep 2
-IP=`curl -s ip.3322.net`;
+IP=$(curl -s --max-time 8 ip.3322.net | tr -d '\r\n ')
+[ -z "$IP" ] && IP=$(curl -s --max-time 8 https://api.ipify.org | tr -d '\r\n ')
+[ -z "$IP" ] && IP=$(curl -s --max-time 8 https://ifconfig.me | tr -d '\r\n ')
 echo -e "系统检测到的IP为：\033[37m"$IP"\033[0m"
 echo
 echo -e "如不正确请立即停止安装选择手动输入IP搭建，否则回车继续。"
@@ -212,4 +216,4 @@ Rzk_Check
 Rzk_Logo
 }
 Main
-exit;0
+exit 0

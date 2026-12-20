@@ -1,6 +1,20 @@
+#!/bin/bash
+# Senkin 康师傅流控在线更新脚本（独立版）
+# 二开 / 维护：Senkin（https://github.com/SenkinAdmin/SFSkangshifuML）
+REPO="${REPO:-https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/main}"
 clear
+if [ ! -d "/var/www/html" ];then
+echo "未检测到已安装的流控系统，请先完整安装！"
+exit 1
+fi
 cd /var/www/html/
-wget -q http://kangmloss.oss-cn-shenzhen.aliyuncs.com/centos/kangml-update.zip
-unzip -o kangml-update.zip
-chmod 777 -R ./
+wget -q --no-check-certificate -T 30 -t 2 -O kangml-update.zip "${REPO}/kangml-update.zip"
+if [ ! -s kangml-update.zip ];then
+echo "【更新失败】更新包下载失败，请检查网络或仓库地址。"
+rm -f kangml-update.zip
+exit 1
+fi
+unzip -o kangml-update.zip >/dev/null 2>&1
+chmod 777 -R ./ >/dev/null 2>&1
 rm -rf kangml-update.zip
+echo "Senkin 二开版提示您：已经更新完毕！"

@@ -1,8 +1,12 @@
-# 弱智康4.0 Shell脚本
+# Senkin 康师傅4.0 流控 Shell 脚本（二开重构版）
+# 原作者：凌一（https://github.com/lingyia/kangml4.0）
+# 二开 / 维护：Senkin（https://github.com/SenkinAdmin/SFSkangshifuML）
+# 说明：本项目基于原版脚本进行重构、去广告、修复 BUG 与品牌替换，仅供学习研究使用。
 PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:~/bin
 export PATH
 #######
-REPO="https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/refs/heads/main"
+REPO="${REPO:-https://raw.githubusercontent.com/SenkinAdmin/SFSkangshifuML/main}"
+AUTH_CODE="${AUTH_CODE:-Senkin}"
 
 Main()
 {
@@ -12,12 +16,26 @@ Loading
 Loading()
 {
 rm -rf $0 >/dev/null 2>&1
-clear 
+clear
+Check_Sys
 echo
 echo "正在启动搭建程序，预计需要30秒，请稍后...（如果30秒后没反应可重新连接服务器再试）
 -----------"
+#安装环境 避免因缺失环境出现错误
 yum -y install wget curl openssl net-tools net-tools.x86_64 >/dev/null 2>&1
 Home_page
+}
+
+Check_Sys()
+{
+if [ ! -f /etc/redhat-release ] || ! grep -qE "release 7([. ]|$)" /etc/redhat-release || [ "$(uname -m)" != "x86_64" ];then
+echo
+echo "【环境检测失败】本脚本仅支持 CentOS 7 x86_64（64位）系统！"
+[ -f /etc/os-release ] && echo "当前系统：$(. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME") $(uname -m)"
+echo "请先将服务器系统重装为 CentOS 7 后再运行本脚本。"
+echo
+exit 1
+fi
 }
 
 Home_page()
@@ -26,24 +44,23 @@ clear
 echo
 echo "
 ==================================================================
-		Senkin康师傅流量控制系统 | 一键搭建脚本
-                 Powered by kangml.com 2015-2021
-				 
-                   By Senkin基于原版开源破解 2026
+		Senkin 康师傅流控系统 | 一键搭建脚本
+                 原版：kangml.com 2015-2021
+                 原作者：凌一（github.com/lingyia/kangml4.0）
+                 二开重构：Senkin（github.com/SenkinAdmin/SFSkangshifuML）
 
      温馨提示：
-         做最好(lā jī)的服务,做最好的搭建程序。
-         授权码绑定IP后才可使用(这么麻烦干啥，我帮你破了，顺便帮你修复了bug，不用谢我。反正官网已经倒闭了)
-         禁止使用Centos7.x 64位以外的系统版本搭建！
-         本脚本仅适用于学习与研究等个人用途,请勿用于任何违法国家法律的活动！
-         谢谢各位老康粉(nǎo cán fěn)的支持！
-                 by 康师傅(ruò zhì kāng) 2021-05-11
-
-                  Crack By 烟雨如花 2026-06-07
-                  Senkin在此提前祝大家新年快乐！
+         做最好的服务，做最好的搭建程序。
+         本项目基于原版开源脚本二开重构，已修复部分 BUG 并优化交互体验。
+         禁止使用 CentOS 7 x86_64 以外的系统版本搭建！
+         本脚本仅适用于学习与研究等个人用途，请勿用于任何违反当地法律法规的活动！
+         感谢原版作者康师傅与凌一的开源分享！
+                 原版 by 康师傅(ruò zhì kāng) 2021-05-11
+                 原版 Crack By 烟雨如花 2022-01-10 / 凌一
+                 二开 By Senkin 2026
 ==================================================================
 
-回车Enter继续~
+回车 Enter 继续~
 "
 read
 sleep 1
@@ -92,67 +109,89 @@ Check_OS
 
 Check_OS()
 {
-# BUG修复：/var/www/html是目录，用-d判断
 if [ -d "/var/www/html" ];then
 echo "
-康师傅(ruò zhì kāng)AI智能(zhàng)系统：检测到您已安装流控，如需要重新安装流控，请先给服务器重装系统！
-Senkin：kangshifu4.0让你免费白嫖了给我点个star不过分吧？？，那多搭建几台吧，这可比官方的好使~~~
+Senkin 康师傅流控系统检测到您已安装流控，如需要重新安装，请先给服务器重装系统！
+原版作者凌一：咋地了老铁，是不是对这脚本情有独钟老想搭建啊，那多搭建几台吧~~~
 "
 fi
-if [ ! -f "/root/bin/ps" ];then
+for bin in curl wget yum systemctl;do
+if ! command -v $bin >/dev/null 2>&1;then
 echo "
-【系统错误】可能是服务器环境问题导致～请联系客服！结束搭建推荐使用Centos7.x。
-github永久仓库，如果不能用检查DNS，或者机器是否通外网可以？？？
+【系统错误】缺少必要组件：$bin，请检查服务器环境后重试！
 "
+exit 1
 fi
+done
 Install_Auth
 }
 
 Install_Update()
 {
 clear
-cd /var/www/html/
-wget -q ${REPO}/kangml-update.zip
+if [ ! -d "/var/www/html" ];then
+echo "【错误】未检测到已安装的流控系统，请先完整安装后再使用在线更新！"
+return 1
+fi
+cd /var/www/html
+wget -q --no-check-certificate -T 30 -t 2 -O kangml-update.zip "${REPO}/kangml-update.zip"
+if [ ! -s kangml-update.zip ];then
+echo "【更新失败】更新包下载失败，请检查网络或仓库地址：${REPO}/kangml-update.zip"
+rm -f kangml-update.zip
+return 1
+fi
 unzip -o kangml-update.zip >/dev/null 2>&1
 chmod 777 -R ./ >/dev/null 2>&1
 rm -rf kangml-update.zip >/dev/null 2>&1
-echo "康师傅Senkin二开版提示您：已经更新完毕！"
+echo "Senkin 二开版提示您：已经更新完毕！"
 }
 
 Install_Fuzai()
 {
-wget -q ${REPO}/kangfz.sh
-bash kangfz.sh
+echo "正在下载集群负载（孵崽）脚本..."
+wget -q --no-check-certificate -T 30 -t 2 -O /root/kangfz "${REPO}/kangfz"
+if [ ! -s /root/kangfz ];then
+echo "【错误】kangfz 下载失败，请检查网络或仓库地址：${REPO}/kangfz"
+return 1
+fi
+chmod 777 /root/kangfz
+bash /root/kangfz
 }
 
 Install_App_Only()
 {
-wget -q ${REPO}/kangapp.sh
-bash kangapp.sh
+echo "正在下载 APP 制作脚本..."
+wget -q --no-check-certificate -T 30 -t 2 -O /root/kangapp "${REPO}/kangapp"
+if [ ! -s /root/kangapp ];then
+echo "【错误】kangapp 下载失败，请检查网络或仓库地址：${REPO}/kangapp"
+return 1
+fi
+chmod 777 /root/kangapp
+bash /root/kangapp
 }
 
 Install_Auth()
 {
 echo "
 【验证授权】
-温馨提示：为了您的服务器安全，请勿(kuài)非法破解授权。
-如需安装请购(wù)买正版密钥：本人唯一博客senkin.00xm.top
-脚本授权一次，同一IP永久使用，卡密请保管好。
-(Senkin:这辈子都不可能买的，只能白嫖这个样子，破解一时爽，一直破解一直爽。)
+Senkin 康师傅流控 · 二开重构版
+本项目完全开源免费，仅供学习研究使用，请勿用于任何商业或非法用途。
+项目地址：https://github.com/SenkinAdmin/SFSkangshifuML
 "
 echo
-echo -n "请输入流控搭建授权码(Senkin):"
+echo -n "请输入流控搭建授权码（提示：${AUTH_CODE}）:"
 read PASSWD
 sleep 1
 echo "正在加载数据...请稍候..."
-if [ "$PASSWD" = 'Senkin' ]
+if [ "$PASSWD" = "$AUTH_CODE" ]
 then
 Auth_Yes
-fi
+else
 echo "
-【错误】授权码不正确！你这能输错？结束搭建。
+【错误】授权码不正确！请检查后重新运行脚本。
 "
 exit 1
+fi
 }
 
 Auth_Yes()
@@ -175,50 +214,44 @@ clear
 echo "
 在自动搭建之前，请先填写您的安装信息，不会填写可直接回车默认。
 如出现^H这种特殊字符无法删除的可使用ctrl+退格键删除！
- 
+
 请选择安装源：
-1 - 阿里云存储 >> （优先推荐，安装速度快）
-2 - 本服务器系统默认 >> （安装出错时候可使用，速度略慢）
+1 - 阿里云镜像 >> （优先推荐，安装速度快）
+2 - 系统默认源 >> （默认同样走阿里云镜像，速度略慢）
 "
 echo
 read -p "请输入数字并回车（默认阿里云）：" b
 echo
-
 Setup_Aliyun_Repo()
 {
 mv /etc/yum.repos.d/CentOS-Base.repo /etc/yum.repos.d/CentOS-Base.repo.backup >/dev/null 2>&1
-wget -qO /etc/yum.repos.d/CentOS-Base.repo https://mirrors.aliyun.com/repo/Centos-7.repo >/dev/null 2>&1
-wget -qO /etc/yum.repos.d/epel.repo http://mirrors.aliyun.com/repo/epel-7.repo >/dev/null 2>&1
+wget -q --no-check-certificate -O /etc/yum.repos.d/CentOS-Base.repo https://mirrors.aliyun.com/repo/Centos-7.repo >/dev/null 2>&1
+wget -q --no-check-certificate -O /etc/yum.repos.d/epel.repo http://mirrors.aliyun.com/repo/epel-7.repo >/dev/null 2>&1
 yum install -y https://mirrors.aliyun.com/remi/enterprise/remi-release-7.rpm >/dev/null 2>&1
-sed -i 's/https*:\/\/rpms.remirepo.net/https:\/\/mirrors.aliyun.com\/remi/g' /etc/yum.repos.d/remi-glpi91.repo /etc/yum.repos.d/remi-glpi92.repo /etc/yum.repos.d/remi-glpi93.repo /etc/yum.repos.d/remi-glpi94.repo /etc/yum.repos.d/remi-modular.repo /etc/yum.repos.d/remi-php54.repo /etc/yum.repos.d/remi-php70.repo /etc/yum.repos.d/remi-php71.repo /etc/yum.repos.d/remi-php72.repo /etc/yum.repos.d/remi-php73.repo /etc/yum.repos.d/remi-php74.repo /etc/yum.repos.d/remi-php80.repo /etc/yum.repos.d/remi-php81.repo /etc/yum.repos.d/remi.repo /etc/yum.repos.d/remi.repo.rpmnew /etc/yum.repos.d/remi-safe.repo >/dev/null 2>&1
-sed -i 's/#baseurl/baseurl/g' /etc/yum.repos.d/remi-glpi91.repo /etc/yum.repos.d/remi-glpi92.repo /etc/yum.repos.d/remi-glpi93.repo /etc/yum.repos.d/remi-glpi94.repo /etc/yum.repos.d/remi-modular.repo /etc/yum.repos.d/remi-php54.repo /etc/yum.repos.d/remi-php70.repo /etc/yum.repos.d/remi-php71.repo /etc/yum.repos.d/remi-php72.repo /etc/yum.repos.d/remi-php73.repo /etc/yum.repos.d/remi-php74.repo /etc/yum.repos.d/remi-php80.repo /etc/yum.repos.d/remi-php81.repo /etc/yum.repos.d/remi.repo /etc/yum.repos.d/remi.repo.rpmnew /etc/yum.repos.d/remi-safe.repo >/dev/null 2>&1
-sed -i 's|^mirrorlist|#mirrorlist|' /etc/yum.repos.d/remi-glpi91.repo /etc/yum.repos.d/remi-glpi92.repo /etc/yum.repos.d/remi-glpi93.repo /etc/yum.repos.d/remi-glpi94.repo /etc/yum.repos.d/remi-modular.repo /etc/yum.repos.d/remi-php54.repo /etc/yum.repos.d/remi-php70.repo /etc/yum.repos.d/remi-php71.repo /etc/yum.repos.d/remi-php72.repo /etc/yum.repos.d/remi-php73.repo /etc/yum.repos.d/remi-php74.repo /etc/yum.repos.d/remi-php80.repo /etc/yum.repos.d/remi-php81.repo /etc/yum.repos.d/remi.repo /etc/yum.repos.d/remi.repo.rpmnew /etc/yum.repos.d/remi-safe.repo >/dev/null 2>&1
+sed -i 's/https*:\/\/rpms.remirepo.net/https:\/\/mirrors.aliyun.com\/remi/g' /etc/yum.repos.d/remi*.repo >/dev/null 2>&1
+sed -i 's/#baseurl/baseurl/g' /etc/yum.repos.d/remi*.repo >/dev/null 2>&1
+sed -i 's|^mirrorlist|#mirrorlist|' /etc/yum.repos.d/remi*.repo >/dev/null 2>&1
 yum clean all >/dev/null 2>&1
 yum makecache >/dev/null 2>&1
 yum -y install yum-utils >/dev/null 2>&1
 }
-
-if [[ $b == 1 ]];then
-echo "已选择安装源：阿里云"
+case "$b" in
+2)
+echo "已选择安装源：系统默认（阿里云镜像）"
+;;
+*)
+echo "已选择安装源：阿里云镜像"
+;;
+esac
 Setup_Aliyun_Repo
 Install_Command
-elif [[ $b == 2 ]];then
-echo "已选择安装源：本地源"
-Setup_Aliyun_Repo
-Install_Command
-else
-echo "已选择安装源：阿里云（默认）"
-Setup_Aliyun_Repo
-Install_Command
-fi
 }
 
 Install_Options()
 {
-IP=`curl -s ip.3322.net`
-wangka1=`ifconfig`
-wangka2=`echo $wangka1|awk '{print $1}'`
-wangka=${wangka2/:/}
+IP=$(curl -s --max-time 8 ip.3322.net | tr -d '\r\n ')
+[ -z "$IP" ] && IP=$(curl -s --max-time 8 https://api.ipify.org | tr -d '\r\n ')
+[ -z "$IP" ] && IP=$(curl -s --max-time 8 https://ifconfig.me | tr -d '\r\n ')
 clear
 echo
 sleep 1
@@ -238,35 +271,35 @@ echo -e "已设置后台管理员账号："$User""
 echo
 read -p "填写后台管理员密码(为了安全，请不要密码设置123456这么简单的，回车默认随机)：" Pwd
 if [ -z "$Pwd" ];then
-Pwd=`date +%s%N | md5sum | head -c 6 ; echo`
+Pwd=`date +%s%N | md5sum | head -c 6 ; echo`;
 fi
 echo -e "已设置后台管理员密码："$Pwd""
 	
 echo
 read -p "填写后台管理员安全码(为了安全，请不要密码设置123456这么简单的，回车默认随机)：" Pwd2
 if [ -z "$Pwd2" ];then
-Pwd2=`date +%s%N | md5sum | head -c 6 ; echo`
+Pwd2=`date +%s%N | md5sum | head -c 6 ; echo`;
 fi
 echo -e "已设置后台管理员安全码："$Pwd2""
 	
 echo
 read -p "填写数据库目录名字(5-10个英文字母，为了安全，请不要设置admin和mysql，不要和管理员目录相同，回车随机)：" Sql
 if [ -z "$Sql" ];then
-Sql=`date +%s%N | md5sum | head -c 10 ; echo`
+Sql=`date +%s%N | md5sum | head -c 10 ; echo`;
 fi
 echo -e "已设置数据库目录名字："$Sql""
 
 echo
 read -p "填写数据库密码(为了安全，请不要密码设置123456这么简单的，回车默认随机)：" SqlPwd
 if [ -z "$SqlPwd" ];then
-SqlPwd=`date +%s%N | md5sum | head -c 10 ; echo`
+SqlPwd=`date +%s%N | md5sum | head -c 10 ; echo`;
 fi
 echo -e "已设置数据库目录密码："$SqlPwd""
 
 echo
-read -p "填写APP名字(回车默认：极速加速器)：" AppName
+read -p "填写APP名字(回车默认：Senkin加速器)：" AppName
 if [ -z "$AppName" ];then
-AppName=极速加速器
+AppName=Senkin加速器
 fi
 echo -e "已设置APP名字："$AppName""
 	
@@ -285,7 +318,7 @@ echo "
 read
 clear
 echo "
->>>开始搭建，预计花费10-30分钟，尽情期待！
+>>>开始搭建，预计花费几分钟，趁这个时间去喝杯茶吧！
 【搭建的时候，进度条卡住是正常的，不要动它，请耐心等待】
 "
 sleep 5
@@ -374,6 +407,7 @@ iptables -t nat -A POSTROUTING -s 10.12.0.0/24 -j MASQUERADE
 iptables -A INPUT -p icmp --icmp-type echo-request -j ACCEPT
 iptables -A OUTPUT -p icmp --icmp-type echo-reply -j ACCEPT
 service iptables save
+
 systemctl restart iptables.service > /dev/null 2>&1
 systemctl enable iptables.service > /dev/null 2>&1
 echo "[#################################################] 100%"
@@ -382,40 +416,62 @@ echo "[#################################################] 100%"
 Install_Web()
 {
 echo "【3/7】安装WEB服务（预计1-2分钟）"
-echo '#kangml配置 net.ipv4.ip_forward = 1 net.core.rmem_max=10485760 net.core.wmem_max=10485760 net.core.rmem_default=1048576 net.core.wmem_default=1048576' > /etc/sysctl.conf
+cat > /etc/sysctl.conf <<'EOF'
+# kangml 网络参数配置（Senkin 修复：原版整行被注释导致 ip_forward 未生效）
+net.ipv4.ip_forward = 1
+net.core.rmem_max = 10485760
+net.core.wmem_max = 10485760
+net.core.rmem_default = 1048576
+net.core.wmem_default = 1048576
+EOF
 chmod -R 0777 /etc/sysctl.conf > /dev/null 2>&1
 sysctl -p /etc/sysctl.conf > /dev/null 2>&1
 yum -y install epel-release > /dev/null 2>&1
 yum -y install telnet avahi openssl-libs openssl-devel lzo lzo-devel > /dev/null 2>&1
 yum -y install pam pam-devel > /dev/null 2>&1
 yum -y install automake pkgconfig gawk tar zip unzip net-tools psmisc gcc pkcs11-helper libxml2 libxml2-devel bzip2 bzip2-devel libcurl libcurl-devel libjpeg libjpeg-devel libpng libpng-devel freetype freetype-devel gmp gmp-devel libmcrypt libmcrypt-devel readline readline-devel libxslt libxslt-devel > /dev/null 2>&1
-yum -y install mariadb mariadb-server dnsmasq jre-1.7.0-openjdk crontabs lsof > /dev/null 2>&1
+yum -y install mariadb mariadb-server dnsmasq crontabs lsof > /dev/null 2>&1
+yum -y install java-1.8.0-openjdk-headless > /dev/null 2>&1 || yum -y install java-1.7.0-openjdk > /dev/null 2>&1
 yum install -y php74 php74-php-devel php74-php-fpm php74-php-mbstring php74-php-memcache php74-php-memcached php74-php-redis php74-php-mysqlnd php74-php-pdo php74-php-bcmath php74-php-xml php74-php-gd php74-php-gmp php74-php-igbinary php74-php-imagick php74-php-mcrypt php74-php-pdo_mysql php74-php-posix php74-php-simplexml php74-php-opcache php74-php-xsl php74-php-xmlwriter php74-php-xmlreader php74-php-swoole php74-php-zip php74-php-phalcon php74-php-yaml php74-php-yar php74-php-yaf php74-php-uuid > /dev/null 2>&1
-rpm -Uvh ${REPO}/liblz4-1.8.1.2-alt1.x86_64.rpm --force --nodeps > /dev/null 2>&1
-rpm -Uvh ${REPO}/openvpn-2.4.3-1.el7.x86_64.rpm --force --nodeps > /dev/null 2>&1
+wget -q --no-check-certificate -T 60 -O /tmp/liblz4.rpm "${REPO}/liblz4-1.8.1.2-alt1.x86_64.rpm"
+[ -s /tmp/liblz4.rpm ] && rpm -Uvh /tmp/liblz4.rpm --force --nodeps > /dev/null 2>&1
+wget -q --no-check-certificate -T 60 -O /tmp/openvpn.rpm "${REPO}/openvpn-2.4.3-1.el7.x86_64.rpm"
+[ -s /tmp/openvpn.rpm ] && rpm -Uvh /tmp/openvpn.rpm --force --nodeps > /dev/null 2>&1
+rm -f /tmp/liblz4.rpm /tmp/openvpn.rpm
 systemctl start mariadb.service > /dev/null 2>&1
-mysqladmin -uroot password ''$SqlPwd'' > /dev/null 2>&1
-mysql -uroot -p''$SqlPwd'' -e 'create database vpndata;' > /dev/null 2>&1
+mysqladmin -uroot password "$SqlPwd" > /dev/null 2>&1
+mysql -uroot -p"$SqlPwd" -e 'create database if not exists vpndata;' > /dev/null 2>&1
 systemctl restart mariadb.service > /dev/null 2>&1
-echo '[nginx-stable] name=nginx stable repo baseurl=http://nginx.org/packages/centos/$releasever/$basearch/ gpgcheck=1 enabled=1 gpgkey=https://nginx.org/keys/nginx_signing.key module_hotfixes=true ' > /etc/yum.repos.d/nginx.repo > /dev/null 2>&1
+cat > /etc/yum.repos.d/nginx.repo <<'EOF'
+[nginx-stable]
+name=nginx stable repo
+baseurl=http://nginx.org/packages/centos/$releasever/$basearch/
+gpgcheck=1
+enabled=1
+gpgkey=https://nginx.org/keys/nginx_signing.key
+module_hotfixes=true
+EOF
 yum makecache > /dev/null 2>&1
 yum install -y nginx > /dev/null 2>&1
 mkdir -p /var/www/html
-rm -rf /etc/nginx/conf.d/default.conf > /dev/null 2>&1
-wget -qO /etc/nginx/conf.d/default.conf ${REPO}/default.conf > /dev/null 2>&1
+rm -f /etc/nginx/conf.d/default.conf > /dev/null 2>&1
+wget -q --no-check-certificate -T 30 -O /etc/nginx/conf.d/default.conf "${REPO}/default.conf"
+if [ ! -s /etc/nginx/conf.d/default.conf ];then echo "【错误】default.conf 下载失败"; return 1; fi
 sed -i 's/listen 80/listen 1234/g' /etc/nginx/conf.d/default.conf > /dev/null 2>&1
 systemctl start nginx > /dev/null 2>&1
-wget -q ${REPO}/ixed.7.4.lin -P /opt/remi/php74/root/usr/lib64/php/modules/ > /dev/null 2>&1
-echo ' extension=ixed.7.4.lin' >> /etc/opt/remi/php74/php.ini
+mkdir -p /opt/remi/php74/root/usr/lib64/php/modules
+wget -q --no-check-certificate -T 60 -O /opt/remi/php74/root/usr/lib64/php/modules/ixed.7.4.lin "${REPO}/ixed.7.4.lin"
+grep -q 'ixed.7.4.lin' /etc/opt/remi/php74/php.ini 2>/dev/null || echo 'extension=ixed.7.4.lin' >> /etc/opt/remi/php74/php.ini
 chmod 777 /var/opt/remi/php74/lib/php/session > /dev/null 2>&1
-ln -s /bin/php74 /bin/php > /dev/null 2>&1
+ln -sf /bin/php74 /bin/php > /dev/null 2>&1
 systemctl start php74-php-fpm > /dev/null 2>&1
-rm -rf /etc/dnsmasq.conf > /dev/null 2>&1
-wget -q ${REPO}/dnsmasq.conf -P /etc > /dev/null 2>&1
+rm -f /etc/dnsmasq.conf > /dev/null 2>&1
+wget -q --no-check-certificate -T 30 -O /etc/dnsmasq.conf "${REPO}/dnsmasq.conf"
+if [ ! -s /etc/dnsmasq.conf ];then echo "【错误】dnsmasq.conf 下载失败"; return 1; fi
 chmod 0777 /etc/dnsmasq.conf > /dev/null 2>&1
-echo '#kangml自定义屏蔽host文件 ' >> /etc/kangml_host
+[ -f /etc/kangml_host ] || echo '#kangml自定义屏蔽host文件 ' > /etc/kangml_host
 chmod 0777 /etc/kangml_host > /dev/null 2>&1
-echo '#广告屏蔽:列：127.0.0.1 www.kangml.com ' >> /etc/AD.conf
+[ -f /etc/AD.conf ] || echo '#广告屏蔽:列：127.0.0.1 www.kangml.com ' > /etc/AD.conf
 chmod 0777 /etc/AD.conf > /dev/null 2>&1
 systemctl start dnsmasq.service > /dev/null 2>&1
 systemctl restart crond.service > /dev/null 2>&1
@@ -425,88 +481,100 @@ echo "[#################################################] 100%"
 Install_OpenVPN()
 {
 echo "【4/7】安装OPENVPN主程序（预计30秒）"
+mkdir -p /etc/openvpn
 cd /etc/openvpn > /dev/null 2>&1
 rm -rf /etc/openvpn/client /etc/openvpn/server > /dev/null 2>&1
-wget -q ${REPO}/openvpn.zip > /dev/null 2>&1
-cd /etc/openvpn > /dev/null 2>&1
+wget -q --no-check-certificate -T 60 -O /etc/openvpn/openvpn.zip "${REPO}/openvpn.zip"
+if [ ! -s /etc/openvpn/openvpn.zip ];then echo "【错误】openvpn.zip 下载失败"; return 1; fi
 unzip -o openvpn.zip > /dev/null 2>&1
 rm -rf openvpn.zip > /dev/null 2>&1
 chmod 0777 -R /etc/openvpn > /dev/null 2>&1
-sed -i 's/newpass/'$SqlPwd'/g' /etc/openvpn/auth_config.conf > /dev/null 2>&1
-sed -i 's/服务器IP/'$IP'/g' /etc/openvpn/auth_config.conf > /dev/null 2>&1
+sed -i 's/newpass/'"$SqlPwd"'/g' /etc/openvpn/auth_config.conf > /dev/null 2>&1
+sed -i 's/服务器IP/'"$IP"'/g' /etc/openvpn/auth_config.conf > /dev/null 2>&1
 echo "[#################################################] 100%"
 }
 
 Install_RuoZhiKang()
 {
 echo "【5/7】安装康师傅流控（预计30秒）"
-cd
-wget -q ${REPO}/shvpn > /dev/null 2>&1
-chmod 777 shvpn > /dev/null 2>&1
-./shvpn 1 > /dev/null 2>&1
-systemctl start crond.service
-# BUG修复：统一crontab临时文件名
-crontab -l > /tmp/crontab_tmp
-echo '0 1 * * * /bin/vpn cleanuser #每天凌晨1点清理未激活用户' >> /tmp/crontab_tmp
-echo '55 23 * * * php /var/www/html/admin/cron.php #每天23:55统计用户和代理' >> /tmp/crontab_tmp
+cd /root
+wget -q --no-check-certificate -T 60 -O /root/shvpn "${REPO}/shvpn"
+if [ ! -s /root/shvpn ];then echo "【错误】shvpn 下载失败"; return 1; fi
+chmod 777 /root/shvpn > /dev/null 2>&1
+bash /root/shvpn 1 > /dev/null 2>&1
+[ -f /bin/shvpn ] || cp -f /root/shvpn /bin/shvpn
+chmod 777 /bin/shvpn > /dev/null 2>&1
+systemctl start crond.service > /dev/null 2>&1
+crontab -l 2>/dev/null > /tmp/crontab_tmp
+echo "0 1 * * * /bin/vpn cleanuser #每天凌晨1点清理未激活用户" >> /tmp/crontab_tmp
+echo "55 23 * * * php /var/www/html/${Web}/cron.php #每天23:55统计用户和代理" >> /tmp/crontab_tmp
 crontab /tmp/crontab_tmp > /dev/null 2>&1
-rm -rf /tmp/crontab_tmp
-systemctl restart crond.service
+rm -f /tmp/crontab_tmp
+systemctl restart crond.service > /dev/null 2>&1
 mkdir -p /etc/rate.d/
 chmod -R 0777 /etc/rate.d/ > /dev/null 2>&1
-wget -q ${REPO}/res.zip > /dev/null 2>&1
+wget -q --no-check-certificate -T 60 -O /root/res.zip "${REPO}/res.zip"
+if [ ! -s /root/res.zip ];then echo "【错误】res.zip 下载失败"; return 1; fi
+cd /root
 unzip -o res.zip > /dev/null 2>&1
 chmod -R 0777 /root > /dev/null 2>&1
-rm -rf /root/res.zip > /dev/null 2>&1
+rm -f /root/res.zip
 mv /root/res/kangml.service /lib/systemd/system/kangml.service > /dev/null 2>&1
 chmod -R 0777 /lib/systemd/system/kangml.service > /dev/null 2>&1
-systemctl enable kangml.service
-cd /bin > /dev/null 2>&1
-wget -q ${REPO}/bin.zip > /dev/null 2>&1
-cd /bin > /dev/null 2>&1
+systemctl enable kangml.service > /dev/null 2>&1
+cd /bin
+wget -q --no-check-certificate -T 60 -O /bin/bin.zip "${REPO}/bin.zip"
+if [ ! -s /bin/bin.zip ];then echo "【错误】bin.zip 下载失败"; return 1; fi
 unzip -o bin.zip > /dev/null 2>&1
-rm -rf /bin/bin.zip > /dev/null 2>&1
+rm -f /bin/bin.zip
 chmod -R 0777 /bin > /dev/null 2>&1
-rm -rf /var/www/html > /dev/null 2>&1
-cd /var/www > /dev/null 2>&1
-wget -q ${REPO}/kangml_web.zip > /dev/null 2>&1
+rm -rf /var/www/html
+cd /var/www
+wget -q --no-check-certificate -T 120 -O /var/www/kangml_web.zip "${REPO}/kangml_web.zip"
+if [ ! -s /var/www/kangml_web.zip ];then echo "【错误】kangml_web.zip 下载失败"; return 1; fi
 unzip -o kangml_web.zip > /dev/null 2>&1
-rm -rf kangml_web.zip > /dev/null 2>&1
+rm -f kangml_web.zip
 chmod 0777 -R /var/www/html > /dev/null 2>&1
-mv /var/www/html/admin /var/www/html/$Web > /dev/null 2>&1
-sed -i 's/kangmladmin/'$User'/g' /var/www/vpndata.sql > /dev/null 2>&1
-sed -i 's/kangmlpass/'$Pwd'/g' /var/www/vpndata.sql > /dev/null 2>&1
-sed -i 's/服务器IP/'$IP'/g' /var/www/vpndata.sql > /dev/null 2>&1
-mysql -uroot -p''$SqlPwd'' vpndata < /var/www/vpndata.sql > /dev/null 2>&1
-rm -rf /var/www/vpndata.sql > /dev/null 2>&1
-sed -i 's/newpass/'$SqlPwd'/g' /var/www/html/config.php > /dev/null 2>&1
-echo ''$Pwd2'' > /var/www/auth_key.access
-mv /var/www/html/phpmyadmin /var/www/html/$Sql > /dev/null 2>&1
+mv /var/www/html/admin /var/www/html/${Web} > /dev/null 2>&1
+sed -i 's/kangmladmin/'"${User}"'/g' /var/www/vpndata.sql > /dev/null 2>&1
+sed -i 's/kangmlpass/'"${Pwd}"'/g' /var/www/vpndata.sql > /dev/null 2>&1
+sed -i 's/服务器IP/'"${IP}"'/g' /var/www/vpndata.sql > /dev/null 2>&1
+mysql -uroot -p"${SqlPwd}" vpndata < /var/www/vpndata.sql > /dev/null 2>&1
+rm -f /var/www/vpndata.sql
+sed -i 's/newpass/'"${SqlPwd}"'/g' /var/www/html/config.php > /dev/null 2>&1
+echo "${Pwd2}" > /var/www/auth_key.access
+mv /var/www/html/phpmyadmin /var/www/html/${Sql} > /dev/null 2>&1
 echo "[#################################################] 100%"
 }
+
 
 Install_App()
 {
 echo "【6/7】制作APP（预计1-2分钟）"
 rm -rf /APP > /dev/null 2>&1
-mkdir /APP > /dev/null 2>&1
-cd /APP > /dev/null 2>&1
-wget -q ${REPO}/kangml.apk > /dev/null 2>&1
-wget -q ${REPO}/apktool.jar > /dev/null 2>&1
+mkdir -p /APP > /dev/null 2>&1
+cd /APP
+wget -q --no-check-certificate -T 120 -O /APP/kangml.apk "${REPO}/kangml.apk"
+wget -q --no-check-certificate -T 120 -O /APP/apktool.jar "${REPO}/apktool.jar"
+wget -q --no-check-certificate -T 60 -O /APP/signer.zip "${REPO}/signer.zip"
+if [ ! -s /APP/kangml.apk ] || [ ! -s /APP/apktool.jar ] || [ ! -s /APP/signer.zip ];then
+echo "【错误】APP 制作所需文件下载失败，已跳过APP制作"
+return 1
+fi
 java -jar apktool.jar d kangml.apk > /dev/null 2>&1
 rm -rf kangml.apk > /dev/null 2>&1
-sed -i 's/Kangml/'$AppName'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
-sed -i 's/118.195.174.185:1234/'$Appip:1234'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
-sed -i 's/dailiid/'0'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
+if [ ! -d /APP/kangml ];then echo "【警告】APK 反编译失败，已跳过APP制作"; return 1; fi
+sed -i 's/Kangml/'"${AppName}"'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
+sed -i 's/118\.195\.174\.185:1234/'"${Appip}"':1234/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
+sed -i 's/dailiid/'"0"'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
 java -jar apktool.jar b kangml > /dev/null 2>&1
-wget -q ${REPO}/signer.zip > /dev/null 2>&1
 unzip -o signer.zip > /dev/null 2>&1
 mv /APP/kangml/dist/kangml.apk /APP/kangml.apk > /dev/null 2>&1
 java -jar signapk.jar testkey.x509.pem testkey.pk8 /APP/kangml.apk /APP/kangml_sign.apk > /dev/null 2>&1
-rm -rf /var/www/html/kangmlapp.apk > /dev/null 2>&1
-cp -rf /APP/kangml_sign.apk /var/www/html/kangmlapp.apk > /dev/null 2>&1
+rm -f /var/www/html/kangmlapp.apk > /dev/null 2>&1
+cp -f /APP/kangml_sign.apk /var/www/html/kangmlapp.apk > /dev/null 2>&1
 rm -rf /APP > /dev/null 2>&1
-cd
+cd /root
 echo "[#################################################] 100%"
 }
 
@@ -521,6 +589,9 @@ systemctl restart dnsmasq.service > /dev/null 2>&1
 systemctl restart crond.service > /dev/null 2>&1
 systemctl restart openvpn@server-tcp > /dev/null 2>&1
 systemctl restart openvpn@server-udp > /dev/null 2>&1
+systemctl enable mariadb nginx php74-php-fpm dnsmasq crond iptables > /dev/null 2>&1
+[ -f /etc/openvpn/server-tcp.conf ] && systemctl enable openvpn@server-tcp > /dev/null 2>&1
+[ -f /etc/openvpn/server-udp.conf ] && systemctl enable openvpn@server-udp > /dev/null 2>&1
 echo "[#################################################] 100%"
 }
 
@@ -528,7 +599,7 @@ Install_complete()
 {
 clear
 echo "
-恭喜您！康师傅流量控制系统搭建成功啦~
+恭喜您！Senkin 康师傅流控系统搭建成功啦~
 -----------------------------------
 管理员后台: http://"$IP":1234/"$Web"
 管理员账号: "$User"
@@ -542,9 +613,9 @@ echo "
 代理中心: http://"$IP":1234/daili
 用户中心: http://"$IP":1234
 -----------------------------------
-APP1下载地址: http://"$IP":1234/kangmlapp.apk
-PC软件下载地址: https://wwa.lanzous.com/u/66fz8
-IOS软件: 使用国际ID 搜索openvpn即可
+APP下载地址: http://"$IP":1234/kangmlapp.apk
+PC端连接: 请使用 OpenVPN 客户端导入配置
+IOS端连接: 请使用 OpenVPN Connect 客户端
 -----------------------------------
 重启VPN：vpn restart
 关闭VPN：vpn stop
@@ -554,16 +625,18 @@ IOS软件: 使用国际ID 搜索openvpn即可
 进程守护：shvpn
 -----------------------------------
 流控使用帮助：请阅读管理后台右上角【帮助中心】
-如果搭建完成后无法访问后台请配置好安全组/防火墙，开放全部端口
-安装信息保存在/home/messages.txt
+如果搭建完成后无法访问后台请配置好安全组/防火墙，开放 1234、1194、53 等端口
+项目地址：https://github.com/SenkinAdmin/SFSkangshifuML
 " >> /home/messages.txt
 cat /home/messages.txt
 }
 
 Install_Last()
 {
-echo "恭喜您，搭建完成！By：kangml.com 二开开源项目地址：github.com/SenkinAdmin/SFSkangshifuML
-
+echo "恭喜您，Senkin 康师傅流控搭建完成！
+项目地址：https://github.com/SenkinAdmin/SFSkangshifuML
+原版作者：凌一（github.com/lingyia/kangml4.0）/ 康师傅
+使用中遇到问题请先查看管理后台右上角【帮助中心】或项目 README。
 
 输入回车结束搭建，并重启VPN："
 read
@@ -572,12 +645,13 @@ shvpn 3 > /dev/null 2>&1
 shvpn 4 > /dev/null 2>&1
 shvpn 3
 sed -i "s/FasAUTH.bin/kangml_auth.bin/g" /var/www/html/''$Web''/admin.php > /dev/null 2>&1
-echo "感谢使用康师傅(ruò zhì kāng)一键搭建OpenVpn流控脚本~"
+echo "感谢使用 Senkin 康师傅一键搭建 OpenVPN 流控脚本~"
 exit 0
 }
 
 Install_Command()
 {
+	#变量安装命令
 	Install_Options
 	Install_Dependency_File
 	Install_firewall
