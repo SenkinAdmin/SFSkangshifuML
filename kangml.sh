@@ -18,12 +18,28 @@ Loading()
 rm -rf $0 >/dev/null 2>&1
 clear
 Check_Sys
+Bootstrap_Repo
 echo
 echo "正在启动搭建程序，预计需要30秒，请稍后...（如果30秒后没反应可重新连接服务器再试）
 -----------"
 #安装环境 避免因缺失环境出现错误
 yum -y install wget curl openssl net-tools net-tools.x86_64 >/dev/null 2>&1
 Home_page
+}
+
+Bootstrap_Repo()
+{
+# CentOS 7 已 EOL，官方 mirror.centos.org 已失效，启动时先切换阿里云镜像源
+if [ -f /etc/yum.repos.d/CentOS-Base.repo ] && ! grep -q "mirrors.aliyun.com" /etc/yum.repos.d/CentOS-Base.repo;then
+cp -f /etc/yum.repos.d/CentOS-Base.repo /etc/yum.repos.d/CentOS-Base.repo.backup >/dev/null 2>&1
+if command -v curl >/dev/null 2>&1;then
+curl -fsSL --connect-timeout 20 --max-time 60 -o /etc/yum.repos.d/CentOS-Base.repo http://mirrors.aliyun.com/repo/Centos-7.repo || wget -qO /etc/yum.repos.d/CentOS-Base.repo http://mirrors.aliyun.com/repo/Centos-7.repo
+else
+wget -qO /etc/yum.repos.d/CentOS-Base.repo http://mirrors.aliyun.com/repo/Centos-7.repo
+fi
+yum clean all >/dev/null 2>&1
+yum makecache >/dev/null 2>&1
+fi
 }
 
 Check_Sys()
