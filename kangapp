@@ -59,9 +59,12 @@ if [ ! -d /APP/kangml ];then
 echo "【错误】APK 反编译失败，请检查 java 环境！"
 exit 1
 fi
-sed -i 's/Kangml/'"$rzkapknames"'/g' /APP/kangml/res/values/strings.xml
+sed -i 's/Kangml/'"$rzkapknames"'/g; s/极速加速器/'"$rzkapknames"'/g' /APP/kangml/res/values/strings.xml
+sed -i 's#<string name="server_host">[^<]*</string>#<string name="server_host">http://'"$rzkapkip"':1234</string>#' /APP/kangml/res/values/strings.xml
 sed -i 's/118\.195\.174\.185:1234/'"$rzkapkip"':1234/g' /APP/kangml/res/values/strings.xml
 sed -i 's/dailiid/'"$rzkkey"'/g' /APP/kangml/res/values/strings.xml
+# 替换 APK 模板内原作者官网/QQ/群信息
+sed -i 's#官网 www\.qvnidaye\.com#项目地址 github.com/SenkinAdmin/SFSkangshifuML#g; s#作者QQ 2013163999#项目维护 Senkin#g; s#官方Q群见官网kangml\.com#项目地址 github.com/SenkinAdmin/SFSkangshifuML#g; s#本apk由kangml流控系统生成[^<]*#本apk由 Senkin 康师傅流控系统生成。#' /APP/kangml/res/values/strings.xml
 java -jar apktool.jar b kangml >/dev/null 2>&1
 unzip -o signer.zip >/dev/null 2>&1
 mv /APP/kangml/dist/kangml.apk /APP/kangml.apk

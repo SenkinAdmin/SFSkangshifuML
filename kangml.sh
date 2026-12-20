@@ -448,7 +448,19 @@ yum -y install pam pam-devel > /dev/null 2>&1
 yum -y install automake pkgconfig gawk tar zip unzip net-tools psmisc gcc pkcs11-helper libxml2 libxml2-devel bzip2 bzip2-devel libcurl libcurl-devel libjpeg libjpeg-devel libpng libpng-devel freetype freetype-devel gmp gmp-devel libmcrypt libmcrypt-devel readline readline-devel libxslt libxslt-devel > /dev/null 2>&1
 yum -y install mariadb mariadb-server dnsmasq crontabs lsof > /dev/null 2>&1
 yum -y install java-1.8.0-openjdk-headless > /dev/null 2>&1 || yum -y install java-1.7.0-openjdk > /dev/null 2>&1
-yum install -y php74 php74-php-devel php74-php-fpm php74-php-mbstring php74-php-memcache php74-php-memcached php74-php-redis php74-php-mysqlnd php74-php-pdo php74-php-bcmath php74-php-xml php74-php-gd php74-php-gmp php74-php-igbinary php74-php-imagick php74-php-mcrypt php74-php-pdo_mysql php74-php-posix php74-php-simplexml php74-php-opcache php74-php-xsl php74-php-xmlwriter php74-php-xmlreader php74-php-swoole php74-php-zip php74-php-phalcon php74-php-yaml php74-php-yar php74-php-yaf php74-php-uuid > /dev/null 2>&1
+PHP_PKGS="php74 php74-php-cli php74-php-common php74-php-devel php74-php-fpm php74-php-mbstring php74-php-mysqlnd php74-php-pdo php74-php-bcmath php74-php-xml php74-php-gd php74-php-gmp php74-php-opcache php74-php-json php74-php-process php74-php-pecl-zip php74-php-pecl-redis5 php74-php-pecl-igbinary php74-php-pecl-memcache php74-php-pecl-memcached"
+yum install -y $PHP_PKGS > /tmp/php74_install.log 2>&1
+if ! rpm -q php74-php-fpm > /dev/null 2>&1; then
+echo "[提示] 阿里云 remi 镜像安装 PHP7.4 失败，切换 remi 官方源重试..."
+yum clean all > /dev/null 2>&1
+sed -i 's|mirrors.aliyun.com/remi|rpms.remirepo.net|g' /etc/yum.repos.d/remi*.repo > /dev/null 2>&1
+yum makecache > /dev/null 2>&1
+yum install -y $PHP_PKGS >> /tmp/php74_install.log 2>&1
+fi
+if ! rpm -q php74-php-fpm > /dev/null 2>&1; then
+echo "【错误】PHP7.4 安装失败，请查看 /tmp/php74_install.log"
+return 1
+fi
 wget -q --no-check-certificate -T 60 -O /tmp/liblz4.rpm "${REPO}/liblz4-1.8.1.2-alt1.x86_64.rpm"
 [ -s /tmp/liblz4.rpm ] && rpm -Uvh /tmp/liblz4.rpm --force --nodeps > /dev/null 2>&1
 wget -q --no-check-certificate -T 60 -O /tmp/openvpn.rpm "${REPO}/openvpn-2.4.3-1.el7.x86_64.rpm"
@@ -480,6 +492,8 @@ wget -q --no-check-certificate -T 60 -O /opt/remi/php74/root/usr/lib64/php/modul
 grep -q 'ixed.7.4.lin' /etc/opt/remi/php74/php.ini 2>/dev/null || echo 'extension=ixed.7.4.lin' >> /etc/opt/remi/php74/php.ini
 chmod 777 /var/opt/remi/php74/lib/php/session > /dev/null 2>&1
 ln -sf /bin/php74 /bin/php > /dev/null 2>&1
+# Senkin 修复：SourceGuardian 11.x 加载器与 PHP7.4 的 OPcache 同时启用会让 php-fpm 子进程 SIGSEGV，禁用 opcache 后前后台均正常
+sed -i 's/^zend_extension=opcache/;zend_extension=opcache/' /etc/opt/remi/php74/php.d/10-opcache.ini > /dev/null 2>&1
 systemctl start php74-php-fpm > /dev/null 2>&1
 rm -f /etc/dnsmasq.conf > /dev/null 2>&1
 wget -q --no-check-certificate -T 30 -O /etc/dnsmasq.conf "${REPO}/dnsmasq.conf"
@@ -538,6 +552,10 @@ rm -f /root/res.zip
 mv /root/res/kangml.service /lib/systemd/system/kangml.service > /dev/null 2>&1
 chmod -R 0777 /lib/systemd/system/kangml.service > /dev/null 2>&1
 systemctl enable kangml.service > /dev/null 2>&1
+# Senkin 修复：vpn 启动脚本执行完即退出，Type=forking 会被 systemd 判为 inactive，改为 oneshot + RemainAfterExit
+sed -i 's/^Type=forking/Type=oneshot/' /lib/systemd/system/kangml.service > /dev/null 2>&1
+grep -q 'RemainAfterExit' /lib/systemd/system/kangml.service || sed -i '/^\[Service\]/a RemainAfterExit=yes' /lib/systemd/system/kangml.service > /dev/null 2>&1
+systemctl daemon-reload > /dev/null 2>&1
 cd /bin
 wget -q --no-check-certificate -T 60 -O /bin/bin.zip "${REPO}/bin.zip"
 if [ ! -s /bin/bin.zip ];then echo "【错误】bin.zip 下载失败"; return 1; fi
@@ -580,9 +598,12 @@ fi
 java -jar apktool.jar d kangml.apk > /dev/null 2>&1
 rm -rf kangml.apk > /dev/null 2>&1
 if [ ! -d /APP/kangml ];then echo "【警告】APK 反编译失败，已跳过APP制作"; return 1; fi
-sed -i 's/Kangml/'"${AppName}"'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
+sed -i 's/Kangml/'"${AppName}"'/g; s/极速加速器/'"${AppName}"'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
+sed -i 's#<string name="server_host">[^<]*</string>#<string name="server_host">http://'"${Appip}"':1234</string>#' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
 sed -i 's/118\.195\.174\.185:1234/'"${Appip}"':1234/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
 sed -i 's/dailiid/'"0"'/g' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
+# Senkin 修复：替换 APK 模板内原作者官网/QQ/群信息
+sed -i 's#官网 www\.qvnidaye\.com#项目地址 github.com/SenkinAdmin/SFSkangshifuML#g; s#作者QQ 2013163999#项目维护 Senkin#g; s#官方Q群见官网kangml\.com#项目地址 github.com/SenkinAdmin/SFSkangshifuML#g; s#本apk由kangml流控系统生成[^<]*#本apk由 Senkin 康师傅流控系统生成。#' /APP/kangml/res/values/strings.xml > /dev/null 2>&1
 java -jar apktool.jar b kangml > /dev/null 2>&1
 unzip -o signer.zip > /dev/null 2>&1
 mv /APP/kangml/dist/kangml.apk /APP/kangml.apk > /dev/null 2>&1
@@ -656,7 +677,9 @@ echo "恭喜您，Senkin 康师傅流控搭建完成！
 
 输入回车结束搭建，并重启VPN："
 read
-vpn restart
+# Senkin 修复：通过 systemd 启动 kangml 服务（内部执行 /bin/vpn restart），使服务状态为 active
+systemctl daemon-reload > /dev/null 2>&1
+systemctl restart kangml > /dev/null 2>&1 || vpn restart
 shvpn 3 > /dev/null 2>&1
 shvpn 4 > /dev/null 2>&1
 shvpn 3

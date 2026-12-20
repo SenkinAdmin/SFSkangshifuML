@@ -39,7 +39,11 @@
 | `kangml.sh` | `mkdir /etc/rate.d/` 在已存在时报错 | 改为 `mkdir -p` |
 | `kangml.sh` | 制作 APP 时写死服务器 IP，忽略用户填写的“APP 解析地址” | 使用 `$Appip` |
 | `kangml.sh` | 下载文件无校验，失败后仍继续执行并最终提示“搭建成功” | 关键文件下载增加非空校验与明确报错 |
-| `kangml.sh` | 未做系统检测，在非 CentOS 7 系统上继续执行造成混乱 | 启动即检测 CentOS 7 x86_64，不满足直接退出 |
+| `kangml.sh` | CentOS 7 已 EOL，官方 `mirror.centos.org` 源失效，启动时 `yum install` 基础依赖全部失败 | 脚本启动即自动把 `CentOS-Base` 切到阿里云镜像并重建缓存，之后再装依赖 |
+| `kangml.sh` | PHP 7.4 扩展包清单含大量 remi 仓库中不存在的旧包名（`php74-php-memcache/swoole/phalcon/mcrypt` 等），整条 `yum install` 失败且报错被丢弃，导致 **PHP 完全没装上** | 精简为实际存在的包名；安装失败自动清理缓存并切换 remi 官方源重试；校验 `php74-php-fpm` 安装结果并输出日志 `/tmp/php74_install.log` |
+| `kangml.sh` | SourceGuardian 11.4.1 加载器与 PHP 7.4 的 OPcache 在 `php-fpm` 下同时启用会导致子进程 SIGSEGV（Nginx 返回 502 / 50x） | 安装完成后禁用 OPcache，前后台页面均可正常打开 |
+| `res.zip`（安装时修正） | `kangml.service` 为 `Type=forking`，但 `/bin/vpn restart` 执行完即退出，systemd 判定服务 `inactive` | 安装时改为 `Type=oneshot` + `RemainAfterExit=yes` |
+| `kangml.sh` / `kangapp` | 制作 APP 时只替换 `Kangml` 和旧 IP `118.195.174.185`，而模板 APK 实际应用名为 `极速加速器`、默认地址为 `82.156.8.26:1234`，设置的应用名/解析地址完全不生效，且 APK 内仍残留原作者官网/QQ/群 | 按资源名替换 `app`、`server_host` 等，并替换模板内旧官网、QQ、群信息为本项目地址 |
 | `kangapp` | 默认 APP 解析地址赋值给错误变量；APP 输出文件名与脚本提示的 `kangmlapp.apk` 不一致 | 修正变量与输出文件名 |
 | 全部脚本 | 明文 `http://` 下载、无超时参数 | 统一 `--no-check-certificate -T 30/60/120`、`-O` 指定文件名 |
 
@@ -140,6 +144,13 @@ chmod +x kangml.sh
 ---
 
 ## 📝 更新日志
+
+### v4.0-senkin.2（2026-12-20）
+- 实测 CentOS 7.9 纯净环境完整安装通过（QEMU/KVM 虚拟机）
+- 修复 PHP 7.4 包清单错误导致 PHP 完全未安装的问题，并增加 remi 官方源自动回退
+- 修复 SourceGuardian 加载器与 OPcache 冲突导致 php-fpm 崩溃的问题
+- 修复 `kangml.service` 状态显示 `inactive` 的问题
+- 修复制作 APP 时应用名称/解析地址不生效、APK 内残留原作者信息的问题
 
 ### v4.0-senkin.1（2026-12-20）
 - 基于 `lingyia/kangml4.0` 全量重构并搬运至本仓库
