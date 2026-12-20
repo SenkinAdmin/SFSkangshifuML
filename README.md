@@ -1,9 +1,8 @@
 # SFSkangshifuML · 康师傅 4.0 流控一键搭建脚本
 
-> 当前版本：**v4.0-senkin.1**（2026-12-20）  
-> 作者：SenkinAdmin ｜ 项目地址：https://github.com/SenkinAdmin/SFSkangshifuML
+> 当前版本：v4.0（2026-12-20）  
 
-面向 CentOS 7 x86_64 的流控系统一键部署脚本，自动完成 **OpenVPN + Nginx + PHP 7.4 + MariaDB + dnsmasq + Web 管理后台 + 代理 APP** 的安装与配置。支持 Release 离线包本地安装、在线一键安装、集群负载和在线更新。
+面向 CentOS 7.x x86_64 的流控系统一键部署脚本，自动完成 **OpenVPN + Nginx + PHP 7.4 + MariaDB + dnsmasq + Web 管理后台 + 代理 APP** 的安装与配置。支持 Release 离线包本地安装、在线一键安装、集群负载和在线更新。
 
 ## 功能特性
 
@@ -128,9 +127,9 @@ Web 端更新使用菜单 `2 - 在线更新`；脚本更新请重新下载最新
 
 ## 更新日志
 
-### v4.0-senkin.1（2026-12-20）
+### v4.0-SFSkangshifuML（2026-12-20）
 
-- 首个正式版本发布
+- 第二次二开版本发布
 - 支持 Release 离线包本地解压安装与在线一键安装
 - 支持自定义 APP 名称、解析地址、代理 KEY 并自动重签名
 - 适配 CentOS 7 EOL：自动切换阿里云镜像源
